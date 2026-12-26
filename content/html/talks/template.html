@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Melbourne Python announcement</title>
+<style>
+  body { font-family: Lato, sans-serif; margin: 0; display: flex; gap: 2rem; padding: 1.5rem; background: #f6f6f4; }
+  form { flex: 0 0 22rem; display: flex; flex-direction: column; gap: 1rem; }
+  label { display: flex; flex-direction: column; gap: .3rem; font-weight: 900; }
+  input, select, textarea, button { font: inherit; font-weight: normal; padding: .4rem; }
+  textarea { resize: vertical; }
+  #preview { flex: 1; min-width: 0; }
+  #preview svg { width: 100%; height: auto; box-shadow: 0 2px 8px #0003; }
+</style>
+</head>
+<body>
+<form id="form">
+  <label>File name <input type="text" name="filename" value="MelbPy Talk - FastAPI"></label>
+  <label>Date <input type="text" name="date" value="14/01/2027" placeholder="dd/mm/yyyy" pattern="\d{1,2}/\d{1,2}/\d{4}"></label>
+  <label>Logo
+    <select name="logo">
+      <option value="meet-up">Meet-up</option>
+      <option value="data-ai">Data &amp; AI</option>
+      <option value="developers">Developers</option>
+      <option value="humanities">Humanities</option>
+      <option value="ops-cloud">Ops &amp; Cloud</option>
+      <option value="sci-eng">Sci &amp; Eng</option>
+      <option value="web">Web</option>
+    </select>
+  </label>
+  <label>Title <textarea name="title" rows="3">FastAPI and Pydantic in 20 mins:
+Mastering the Basics</textarea></label>
+  <label>Body <textarea name="body" rows="8">Sardushan C (8x AWS Certified, TCP Consulting). Ksdjh kdjsh djh sdjdh j hdsk sdhjsd hdsj hsd sdkj hdskjs hkdsjh ksdj hsdkjhds.</textarea></label>
+  <button type="button" id="download-svg">Download SVG</button>
+  <button type="button" id="download-png">Download PNG (1800px wide)</button>
+</form>
+<div id="preview"></div>
+
+<script>
+/*ASSETS*/
+
+// Layout in mm (the SVG viewBox units), measured from mockup.svg.
+const TEXT_WIDTH = 167.45;
+const LETTER_SPACING = -0.0265;
+const LOGO = { x: 23.87, y: 26.33, width: 103.53 };
+const DATE = { x: 236.8, y: 19.86, size: 7.0556, weight: 900, lineHeight: 8.749 };
+const SITE = { x: 236.8, y: 33.07, size: 6.35, weight: 400, fill: '#888a85', lineHeight: 7.874 };
+const TITLE = { x: 47.94, y: 101.52, size: 8.4667, weight: 900, lineHeight: 10.499 };
+const BODY = { x: 48.27, gap: 16.10, size: 6.35, weight: 400, fill: '#555753', lineHeight: 7.874 };
+
+const form = document.getElementById('form');
+const preview = document.getElementById('preview');
+const ctx = document.createElement('canvas').getContext('2d');
+
+const fontStyle = document.createElement('style');
+fontStyle.textContent = FONT_CSS;
+document.head.append(fontStyle);
+
+const escapeXml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Greedy word wrap; explicit newlines are kept. Measured at 100px and scaled for precision.
+function wrap(text, style) {
+  ctx.font = `${style.weight} 100px Lato`;
+  ctx.letterSpacing = `${LETTER_SPACING * 100 / style.size}px`;
+  const fits = s => ctx.measureText(s).width * style.size / 100 <= TEXT_WIDTH;
+  const lines = [];
+  for (const paragraph of text.split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && !fits(candidate)) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function textBlock(lines, style, x, y, anchor = 'start') {
+  const tspans = lines
+    .map((line, i) => `<tspan x="${x}" y="${(y + i * style.lineHeight).toFixed(3)}">${escapeXml(line)}</tspan>`)
+    .join('');
+  return `<text font-family="Lato" font-size="${style.size}" font-weight="${style.weight}" fill="${style.fill}" letter-spacing="${LETTER_SPACING}" text-anchor="${anchor}">${tspans}</text>`;
+}
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// "dd/mm/yyyy" -> [year, month, day], or [] if it isn't a real date.
+function parseDate(text) {
+  const match = text.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return [];
+  const [day, month, year] = match.slice(1).map(Number);
+  const d = new Date(year, month - 1, day);
+  return d.getMonth() === month - 1 && d.getDate() === day ? [year, month, day] : [];
+}
+
+function render({ date, logo, title, body }) {
+  const [year, month, day] = parseDate(date);
+  const dateLine = year ? `${DAYS[new Date(year, month - 1, day).getDay()]} ${day} ${MONTHS[month - 1]}` : '';
+  const siteLines = year ? ['melbpy.org', String(year)] : ['melbpy.org'];
+
+  const { viewBox, markup, accent } = LOGOS[logo];
+  const [, , vbWidth, vbHeight] = viewBox.split(' ').map(Number);
+  const logoHeight = LOGO.width * vbHeight / vbWidth;
+
+  const titleLines = wrap(title, TITLE);
+  const bodyY = TITLE.y + (titleLines.length - 1) * TITLE.lineHeight + BODY.gap;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="250mm" height="176mm" viewBox="0 0 250 176">`
+    + `<defs><style>${FONT_CSS}</style></defs>`
+    + BACKGROUND
+    + `<svg x="${LOGO.x}" y="${LOGO.y}" width="${LOGO.width}" height="${logoHeight.toFixed(3)}" viewBox="${viewBox}">${markup}</svg>`
+    + textBlock([dateLine], { ...DATE, fill: accent }, DATE.x, DATE.y, 'end')
+    + textBlock(siteLines, SITE, SITE.x, SITE.y, 'end')
+    + textBlock(titleLines, { ...TITLE, fill: accent }, TITLE.x, TITLE.y)
+    + textBlock(wrap(body, BODY), BODY, BODY.x, bodyY)
+    + `</svg>`;
+}
+
+const values = () => Object.fromEntries(new FormData(form));
+const update = () => { preview.innerHTML = render(values()); };
+
+form.addEventListener('input', update);
+const PNG_WIDTH = 1800;
+
+// "MelbPy Talk - FastAPI" -> "melbpy-talk-fastapi"
+const slug = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'announcement';
+
+function download(blob, extension) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${slug(values().filename)}.${extension}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href));
+}
+
+const svgBlob = () => new Blob([render(values())], { type: 'image/svg+xml' });
+
+async function pngBlob() {
+  const img = new Image();
+  img.src = URL.createObjectURL(svgBlob());
+  await img.decode();
+  URL.revokeObjectURL(img.src);
+  const canvas = document.createElement('canvas');
+  canvas.width = PNG_WIDTH;
+  canvas.height = Math.round(PNG_WIDTH * 176 / 250);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+}
+
+document.getElementById('download-svg').addEventListener('click', () => download(svgBlob(), 'svg'));
+document.getElementById('download-png').addEventListener('click', async () => download(await pngBlob(), 'png'));
+
+// Wrapping needs the embedded fonts loaded, so measurements match the rendered text.
+Promise.all([document.fonts.load('400 10px Lato'), document.fonts.load('900 10px Lato')]).then(update);
+</script>
+</body>
+</html>

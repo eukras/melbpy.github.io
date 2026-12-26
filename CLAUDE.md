@@ -21,6 +21,7 @@ Edit `content/` and `themes/melbpy/`, never `docs/`.
 - `pages/`: `index.md` is the home page (`save_as: index.html`); `index` is removed from `DIRECT_TEMPLATES`.
 - `partials/`: ALL-CAPS Markdown files (`MENU.md`, `NEWS.md`, `SPONSORS.md`, `SMALL_PRINT.md`) rendered into every page by the `markdown_file` Jinja filter defined in `pelicanconf.py`. Pelican doesn't read them as content. The filter enables the same Markdown extensions as Pelican's reader (e.g. `{.class}` attribute lists).
 - `images/`: published as-is to `/images/`.
+- `html/`: standalone HTML, published as-is to `/html/` (not themed or indexed for search).
 
 **Categories and colour** drive the whole theme:
 
